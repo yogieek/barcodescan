@@ -1,0 +1,386 @@
+import React, { useState, useRef } from 'react';
+
+export default function IATA606LabelGenerator() {
+  const [logo, setLogo] = useState(null);
+  const [formData, setFormData] = useState({
+    airWayCode: '',
+    billNo: '',
+    destination: '',
+    startPcs: '1',
+    totalPcs: '',
+    agentName: 'DSV',
+    hawbPrefix: 'HAWB',
+    hawbStartNumber: '1',
+    dstnCode: '',
+  });
+
+  const [generatedHAWBs, setGeneratedHAWBs] = useState([]);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const printRef = useRef();
+
+  const handleLogoClick = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          setLogo(event.target.result);
+        };
+        reader.readAsDataURL(file);
+      }
+    };
+    input.click();
+  };
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+
+    if (name === 'totalPcs' && value) {
+      generateHAWBNumbers(parseInt(value) || 0);
+    }
+  };
+
+  const generateHAWBNumbers = (quantity) => {
+    const hawbs = [];
+    const startNum = parseInt(formData.hawbStartNumber) || 1;
+    const prefix = formData.hawbPrefix || 'HAWB';
+    
+    for (let i = 0; i < quantity; i++) {
+      const num = startNum + i;
+      const paddedNum = num.toString().padStart(5, '0');
+      hawbs.push(`${prefix}${paddedNum}`);
+    }
+    setGeneratedHAWBs(hawbs);
+  };
+
+  const generateLabels = () => {
+    if (!formData.totalPcs || generatedHAWBs.length === 0) {
+      alert('Please fill in the quantity field to generate HAWB numbers');
+      return;
+    }
+
+    setIsGenerating(true);
+    
+    // Wait for render then print
+    setTimeout(() => {
+      window.print();
+      setIsGenerating(false);
+    }, 500);
+  };
+
+  const LabelCard = ({ hawbNumber, index }) => {
+    const currentPcs = parseInt(formData.startPcs) + index;
+    const totalPcs = parseInt(formData.totalPcs);
+
+    return (
+      <div className="label-page border-2 border-gray-800 p-6 bg-white" style={{ pageBreakAfter: 'always', width: '100mm', height: '150mm' }}>
+        {/* Logo Section */}
+        <div className="border-2 border-dashed border-gray-400 rounded-lg p-4 mb-4 flex items-center justify-center" style={{ minHeight: '60px' }}>
+          {logo ? (
+            <img src={logo} alt="Logo" className="max-h-16 object-contain" />
+          ) : (
+            <div className="text-center">
+              <div className="text-2xl font-bold text-gray-400">YOUR LOGO</div>
+            </div>
+          )}
+        </div>
+
+        {/* Air Way and Bill No */}
+        <div className="grid grid-cols-2 gap-3 mb-3">
+          <div>
+            <div className="text-xs text-gray-600 font-semibold">AIR WAY</div>
+            <div className="text-lg font-bold border-b-2 border-gray-800 pb-1">{formData.airWayCode || '-'}</div>
+          </div>
+          <div>
+            <div className="text-xs text-gray-600 font-semibold">BILL NO.</div>
+            <div className="text-lg font-bold border-b-2 border-gray-800 pb-1">{formData.billNo || '-'}</div>
+          </div>
+        </div>
+
+        {/* Destination and PCS */}
+        <div className="grid grid-cols-3 gap-2 mb-3">
+          <div>
+            <div className="text-xs text-gray-600 font-semibold">DESTINATION</div>
+            <div className="text-2xl font-bold border-b-2 border-gray-800 pb-1">{formData.destination || '-'}</div>
+          </div>
+          <div className="col-span-2">
+            <div className="text-xs text-gray-600 font-semibold">PCS</div>
+            <div className="text-2xl font-bold border-b-2 border-gray-800 pb-1 text-center">
+              {currentPcs} / {totalPcs}
+            </div>
+          </div>
+        </div>
+
+        {/* Agent Name */}
+        <div className="mb-3">
+          <div className="text-xs text-gray-600 font-semibold">AGENT NAME</div>
+          <div className="text-lg font-bold border-b-2 border-gray-800 pb-1">{formData.agentName}</div>
+        </div>
+
+        {/* HAWB and DSTN */}
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <div className="text-xs text-gray-600 font-semibold">HAWB</div>
+            <div className="text-xl font-bold border-b-2 border-gray-800 pb-1">{hawbNumber}</div>
+          </div>
+          <div>
+            <div className="text-xs text-gray-600 font-semibold">DSTN</div>
+            <div className="text-xl font-bold border-b-2 border-gray-800 pb-1">{formData.dstnCode || '-'}</div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Screen View */}
+      <div className="screen-only">
+        <div className="max-w-5xl mx-auto p-4">
+          {/* Header */}
+          <div className="bg-white shadow-sm mb-6 p-4 flex justify-between items-center">
+            <h1 className="text-2xl font-bold text-gray-800">DSV | IATA 606 Label Generator</h1>
+            <button className="text-blue-600 hover:text-blue-800">Login</button>
+          </div>
+
+          {/* Main Form Card */}
+          <div className="bg-white shadow-lg rounded-lg p-8">
+            {/* Logo Section */}
+            <div 
+              onClick={handleLogoClick}
+              className="border-2 border-dashed border-gray-300 rounded-lg p-8 mb-6 cursor-pointer hover:border-gray-400 transition"
+            >
+              {logo ? (
+                <img src={logo} alt="Logo" className="max-h-32 mx-auto" />
+              ) : (
+                <div className="text-center">
+                  <div className="text-6xl text-gray-300 mb-2">YOUR LOGO HERE</div>
+                  <p className="text-red-500 text-sm">Click logo to change picture</p>
+                </div>
+              )}
+            </div>
+
+            {/* Form Fields */}
+            <div className="space-y-6">
+              {/* Air Way and Bill No */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-gray-700 font-semibold mb-2">Air Way</label>
+                  <input
+                    type="text"
+                    name="airWayCode"
+                    value={formData.airWayCode}
+                    onChange={handleInputChange}
+                    placeholder="Air Way Code"
+                    className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 font-semibold mb-2">Bill No.</label>
+                  <input
+                    type="text"
+                    name="billNo"
+                    value={formData.billNo}
+                    onChange={handleInputChange}
+                    placeholder="Air Way Bill No"
+                    className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              {/* Destination and PCS */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                  <label className="block text-gray-700 font-semibold mb-2">Destination</label>
+                  <input
+                    type="text"
+                    name="destination"
+                    value={formData.destination}
+                    onChange={handleInputChange}
+                    placeholder="Destination Code"
+                    className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 font-semibold mb-2">Start PCS</label>
+                  <input
+                    type="number"
+                    name="startPcs"
+                    value={formData.startPcs}
+                    onChange={handleInputChange}
+                    placeholder="1"
+                    className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 font-semibold mb-2">Total PCS</label>
+                  <input
+                    type="number"
+                    name="totalPcs"
+                    value={formData.totalPcs}
+                    onChange={handleInputChange}
+                    placeholder="Total Quantity"
+                    className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              {/* Agent Name */}
+              <div>
+                <label className="block text-gray-700 font-semibold mb-2">Agent Name</label>
+                <select
+                  name="agentName"
+                  value={formData.agentName}
+                  onChange={handleInputChange}
+                  className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="DSV">DSV</option>
+                  <option value="DHL">DHL</option>
+                  <option value="FedEx">FedEx</option>
+                  <option value="UPS">UPS</option>
+                </select>
+              </div>
+
+              {/* HAWB Settings */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                  <label className="block text-gray-700 font-semibold mb-2">HAWB Prefix</label>
+                  <input
+                    type="text"
+                    name="hawbPrefix"
+                    value={formData.hawbPrefix}
+                    onChange={handleInputChange}
+                    placeholder="HAWB"
+                    className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 font-semibold mb-2">HAWB Start Number</label>
+                  <input
+                    type="number"
+                    name="hawbStartNumber"
+                    value={formData.hawbStartNumber}
+                    onChange={handleInputChange}
+                    placeholder="1"
+                    className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 font-semibold mb-2">DSTN Code</label>
+                  <input
+                    type="text"
+                    name="dstnCode"
+                    value={formData.dstnCode}
+                    onChange={handleInputChange}
+                    placeholder="DSTN Code"
+                    className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              {/* Generated HAWB Numbers Preview */}
+              {generatedHAWBs.length > 0 && (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <h3 className="text-gray-700 font-semibold mb-2">
+                    Generated {generatedHAWBs.length} HAWB Numbers:
+                  </h3>
+                  <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
+                    {generatedHAWBs.map((hawb, index) => (
+                      <span key={index} className="bg-white px-3 py-1 rounded border border-gray-300 text-sm">
+                        {hawb}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Generate Button */}
+              <button
+                onClick={generateLabels}
+                disabled={isGenerating || !formData.totalPcs}
+                className={`w-full font-semibold py-3 rounded-lg transition duration-200 ${
+                  isGenerating || !formData.totalPcs
+                    ? 'bg-gray-400 cursor-not-allowed'
+                    : 'bg-green-500 hover:bg-green-600'
+                } text-white`}
+              >
+                {isGenerating ? 'Generating...' : `Generate ${generatedHAWBs.length} Labels`}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Print View - Hidden on screen, visible when printing */}
+      <div ref={printRef} className="print-only">
+        {generatedHAWBs.map((hawb, index) => (
+          <LabelCard key={index} hawbNumber={hawb} index={index} />
+        ))}
+      </div>
+
+      {/* Styles */}
+      <style>{`
+        @media screen {
+          .print-only {
+            display: none;
+          }
+          .screen-only {
+            display: block;
+          }
+        }
+
+        @media print {
+          body * {
+            visibility: hidden;
+          }
+          
+          .screen-only {
+            display: none !important;
+          }
+          
+          .print-only {
+            display: block !important;
+            visibility: visible !important;
+          }
+          
+          .print-only * {
+            visibility: visible;
+          }
+          
+          .print-only {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+          }
+
+          .label-page {
+            page-break-after: always;
+            page-break-inside: avoid;
+            margin: 0;
+            padding: 10mm;
+            width: 100mm;
+            height: 150mm;
+            box-sizing: border-box;
+          }
+
+          .label-page:last-child {
+            page-break-after: auto;
+          }
+
+          @page {
+            size: 100mm 150mm;
+            margin: 0;
+          }
+        }
+      `}</style>
+    </div>
+  );
+}
